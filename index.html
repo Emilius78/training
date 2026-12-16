@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Training">
+<title>Training</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111315;color:#f4f4f2;font:17px -apple-system,sans-serif;padding:calc(20px + env(safe-area-inset-top)) 16px 130px}
+h1{margin:0;font-size:28px}
+p{color:#b3b8bc;line-height:1.4}
+button,input{font:inherit;color:inherit;border:0;border-radius:10px;background:#2b3034}
+button{min-height:46px;padding:0 14px}
+#days{display:flex;gap:8px;overflow-x:auto;margin:18px 0}
+#days button{flex:0 0 58px;padding:8px 0;font-size:15px}
+#days .on,.set.on{background:#ff7a3d;color:#111;font-weight:700}
+.ex{padding:16px 0;border-top:1px solid #343a3f}
+.row{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
+.row span{color:#b3b8bc;text-align:right}
+.sets{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.set{width:46px;padding:0}
+input{width:76px;height:46px;text-align:center}
+#timer{position:fixed;bottom:0;left:0;right:0;background:#1d2124;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center}
+#time{flex:1;font-size:24px;font-weight:700}
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p id="info"></p>
+<div id="days"></div>
+<main id="list"></main>
+<div id="timer">
+<div id="time">Pause</div>
+<button onclick="startTimer(60)">1 Min</button>
+<button onclick="startTimer(90)">1:30</button>
+<button onclick="startTimer(180)">3 Min</button>
+</div>
+<script>
+const plans={
+A:["Brust, Rücken, Bizeps",[["Bankdrücken",4,"6-8"],["Latzug",4,"8-10"],["Schrägbankdrücken",3,"8-10"],["Rudern am Kabel",4,"8-10"],["Butterfly",3,"12-15"],["Bizepscurls",4,"10-12"]]],
+B:["Beine, Bauch",[["Kniebeugen / Beinpresse",4,"6-10"],["Rumänisches Kreuzheben",3,"8-10"],["Ausfallschritte",3,"10 pro Bein"],["Beinbeuger",3,"10-12"],["Wadenheben",4,"12-15"],["Beinheben",3,"12-15"]]],
+C:["Schultern, Trizeps",[["Schulterdrücken",4,"6-10"],["Seitheben",4,"12-15"],["Face Pulls",3,"15"],["Trizepsdrücken am Kabel",4,"10-12"],["Trizeps über Kopf",3,"10-12"],["Plank",3,"45-60 Sek."]]],
+P:["Pause",[]]
+};
+const order="BCABPCABCPABCA".split("");
+const names=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const start=new Date(2026,11,16);
+const now=new Date();
+const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+let day=Math.max(0,Math.min(13,Math.round((today-start)/86400000)));
+let data={sets:{},kg:{Latzug:"65"}};
+try{data=JSON.parse(localStorage.getItem("training"))||data}catch(e){}
+function save(){try{localStorage.setItem("training",JSON.stringify(data))}catch(e){}}
+function dateOf(i){return new Date(2026,11,16+i)}
+const $=id=>document.getElementById(id);
+
+function render(){
+  const plan=plans[order[day]];
+  $("title").textContent=plan[0];
+  $("info").textContent=order[day]==="P"
+    ?"Heute erholen: gut essen, 8 Stunden schlafen, locker spazieren."
+    :day<7
+    ?"Woche 1: 1-2 Wiederholungen vor dem Limit aufhören."
+    :"Woche 2: Letzter Satz an Maschinen und Kabeln ans Limit. Nicht bei Kniebeugen, Kreuzheben oder Bankdrücken ohne Helfer.";
+  $("days").innerHTML=order.map((p,i)=>{
+    const d=dateOf(i);
+    return `<button class="${i===day?"on":""}" onclick="pick(${i})">${names[d.getDay()]}<br>${d.getDate()}.</button>`;
+  }).join("");
+  $("list").innerHTML=plan[1].map((e,x)=>{
+    let sets="";
+    for(let s=0;s<e[1];s++){
+      const key=day+"-"+x+"-"+s;
+      sets+=`<button class="set ${data.sets[key]?"on":""}" onclick="toggle('${key}',this)">${s+1}</button>`;
+    }
+    const kg=e[0]==="Plank"?"":`<input inputmode="decimal" aria-label="Gewicht ${e[0]}" placeholder="kg" value="${data.kg[e[0]]||""}" oninput="weight('${e[0]}',this.value)">`;
+    return `<section class="ex"><div class="row"><b>${e[0]}</b><span>${e[1]} × ${e[2]}</span></div><div class="sets">${sets}${kg}</div></section>`;
+  }).join("");
+}
+function pick(i){day=i;render();$("days").children[i].scrollIntoView({inline:"center",block:"nearest"})}
+function toggle(key,button){data.sets[key]=!data.sets[key];button.classList.toggle("on");save()}
+function weight(name,value){data.kg[name]=value.replace(/[^0-9.,]/g,"");save()}
+let end=0;
+function startTimer(sec){end=Date.now()+sec*1000;tick()}
+function tick(){
+  if(!end)return;
+  const left=Math.ceil((end-Date.now())/1000);
+  if(left<=0){$("time").textContent="Weiter!";end=0;return}
+  $("time").textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+}
+setInterval(tick,250);
+pick(day);
+</script>
+</body>
+</html>
